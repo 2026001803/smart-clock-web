@@ -60,8 +60,12 @@ async function supabase(path, options = {}) {
 }
 
 function requestPath(req) {
-  const parts = Array.isArray(req.query.path) ? req.query.path : [req.query.path];
-  return `/api/${parts.filter(Boolean).join("/")}`;
+  if (req.query && req.query.path) {
+    const parts = Array.isArray(req.query.path) ? req.query.path : [req.query.path];
+    return `/api/${parts.filter(Boolean).join("/")}`;
+  }
+  const pathname = new URL(req.url || "/", "http://localhost").pathname;
+  return pathname.replace(/\/+$/, "") || "/";
 }
 
 async function handleDeviceSync(req, res) {
