@@ -135,7 +135,15 @@ module.exports = async function handler(req, res) {
       if (!Number.isFinite(ageMs) || ageMs > 30000) {
         return json(res, 503, { error: "The clock has not synced recently" });
       }
-      return json(res, 200, rows[0].status);
+      const status = rows[0].status;
+      if (status && typeof status === "object" && !Array.isArray(status) &&
+          status.ntpSynced && Number.isFinite(Number(status.epoch))) {
+        return json(res, 200, {
+          ...status,
+          epoch: Math.floor(Number(status.epoch) + Math.max(0, ageMs) / 1000),
+        });
+      }
+      return json(res, 200, status);
     }
 
     if (path === "/api/command-status") {
