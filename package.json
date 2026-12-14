@@ -1,0 +1,7 @@
+{
+  "name": "esp8266-clock-cloud-control",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}

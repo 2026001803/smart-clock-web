@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스마트 디지털 시계 컨트롤</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #edf4f8; --card: rgba(255,255,255,0.94); --text: #13283f; --sub: #668098;
+    --border: #d9e6ef; --accent: #1769d2; --accent2: #00a6a6; --danger: #dc4c64;
+    --badge-bg: #dff4f2; --badge-tx: #087f82; --field: #f7fafc;
+    --shadow: 0 12px 30px rgba(27,61,91,0.08);
+  }
+  body.night {
+    color-scheme: dark;
+    --bg: #081522; --card: rgba(17,35,53,0.96); --text: #e8f2f8; --sub: #9ab0c2;
+    --border: #263d50; --accent: #55aaff; --accent2: #39d0c3; --danger: #ff7185;
+    --badge-bg: #123b45; --badge-tx: #7ce3d8; --field: #0d2030;
+    --shadow: 0 14px 34px rgba(0,0,0,0.22);
+  }
+  * { box-sizing: border-box; }
+  body {
+    min-height: 100vh; margin: 0; padding: 24px 18px 36px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: radial-gradient(ellipse at 12% 0%, rgba(32,153,190,0.12), transparent 34%),
+                radial-gradient(ellipse at 90% 8%, rgba(38,105,210,0.10), transparent 30%), var(--bg);
+    color: var(--text); transition: background 0.3s, color 0.3s;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .header {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-bottom: 20px; padding: 4px 2px;
+  }
+  h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.7rem); font-weight: 750; letter-spacing: -0.035em; }
+  .badge {
+    padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px;
+    font-size: 0.78rem; font-weight: 700; background: var(--badge-bg); color: var(--badge-tx);
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .card {
+    position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px;
+    backdrop-filter: blur(12px); transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); box-shadow: 0 16px 38px rgba(27,61,91,0.12); }
+  .card h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; font-size: 1rem; color: var(--text); letter-spacing: -0.015em; }
+  .card h2::before { content: ""; width: 4px; height: 17px; border-radius: 9px; background: linear-gradient(180deg,var(--accent),var(--accent2)); }
+  .big-time { font-size: clamp(2rem, 5vw, 2.45rem); font-weight: 760; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .sub { color: var(--sub); font-size: 0.84rem; margin-top: 5px; }
+  .status-meta { color: var(--sub); font-size: 0.76rem; margin-top: 7px; }
+  .header-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .env-group + .env-group { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--border); }
+  .env-group-title { margin-bottom: 10px; color: var(--accent2); font-size: 0.77rem; font-weight: 800; letter-spacing: 0.04em; }
+  .env-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 8px; }
+  .env-label { color: var(--sub); font-size: 0.82rem; }
+  .env-value { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input, select, button {
+    min-height: 39px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--field); color: var(--text); font: inherit; font-size: 0.9rem;
+  }
+  input:focus, select:focus { outline: 3px solid color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+  button {
+    background: linear-gradient(135deg,var(--accent),#247fe0); color: #fff; border: 0;
+    cursor: pointer; font-weight: 700; box-shadow: 0 5px 13px rgba(23,105,210,0.18);
+    transition: transform 0.15s, filter 0.15s, box-shadow 0.15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 8px 18px rgba(23,105,210,0.24); }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  button.sec { background: linear-gradient(135deg,#54738e,#3f5e78); }
+  button.del { background: var(--danger); padding: 6px 11px; min-height: 32px; font-size: 0.8rem; box-shadow: none; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 9px; background: color-mix(in srgb, var(--field) 74%, var(--card));
+  }
+  .item-main { min-width: 0; flex: 1; }
+  .item-title { overflow-wrap: anywhere; }
+  .item-options { display: flex; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+  .item-options label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  input[type="checkbox"] { accent-color: var(--accent2); }
+  .done { text-decoration: line-through; opacity: 0.55; }
+  .dday { font-weight: 800; color: var(--accent2); min-width: 56px; display: inline-block; }
+  label { font-size: 0.84rem; color: var(--sub); }
+  @media (max-width: 540px) {
+    body { padding: 16px 12px 28px; }
+    .card { padding: 16px; border-radius: 15px; }
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    .item { align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>스마트 디지털 시계 컨트롤</h1>
+    <div class="header-actions">
+      <span class="badge" id="themeBadge">테마 불러오는 중...</span>
+      <button id="themeToggle" onclick="toggleTheme()">테마 전환</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>현재 시간</h2>
+      <div class="big-time" id="nowTime">--:--:--</div>
+      <div class="sub" id="nowDate">----/--/--</div>
+      <div class="status-meta" id="connInfo">Wi-Fi 연결 상태 확인 중...</div>
+      <div class="status-meta" id="powerInfo">전원: USB 연결</div>
+      <div class="status-meta" id="lastUpdated">마지막 갱신: --</div>
+      <div class="status-meta">공개 제어 페이지 — 링크에 접근할 수 있는 누구나 시계를 조작할 수 있습니다.</div>
+    </div>
+
+    <div class="card">
+      <h2>실내 / 실외 환경 정보</h2>
+      <div class="env-group">
+        <div class="env-group-title">실내 · DHT11</div>
+        <div class="env-row"><span class="env-label">온도</span><span class="env-value" id="indoorTemp">-- °C</span></div>
+        <div class="env-row"><span class="env-label">습도</span><span class="env-value" id="indoorHum">--%</span></div>
+      </div>
+      <div class="env-group">
+        <div class="env-group-title">실외</div>
+        <div class="env-row"><span class="env-label">날씨</span><span class="env-value" id="outdoorInfo">불러오는 중...</span></div>
+        <div class="env-row"><span class="env-label">미세먼지</span><span class="env-value" id="dustInfo">불러오는 중...</span></div>
+      </div>
+      <div class="status-meta" id="envWarningStatus">환경 경고 알림 꺼짐</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>캘린더 일정 (남은 날짜 D-Day)</h2>
+    <div class="row">
+      <input type="date" id="schDate">
+      <input type="text" id="schTitle" maxlength="16" placeholder="일정 이름 (영문 권장, 예: Exam)" style="flex:1; min-width:160px;">
+      <button onclick="addSchedule()">일정 추가</button>
+    </div>
+    <div class="sub" style="margin-bottom:10px;">* 완료 여부와 LCD 표시 여부를 항목별로 따로 설정할 수 있습니다.</div>
+    <div id="schList"></div>
+  </div>
+
+  <div class="card">
+    <h2>할 일 목록 (To-Do)</h2>
+    <div class="row">
+      <input type="text" id="todoText" maxlength="20" placeholder="할 일 입력 (예: Study, Report)" style="flex:1; min-width:180px;">
+      <button onclick="addTodo()">할 일 추가</button>
+    </div>
+    <div id="todoList"></div>
+  </div>
+
+  <div class="card">
+    <h2>시계 설정 · 낮/밤 테마</h2>
+    <div class="row">
+      <label>테마 모드:</label>
+      <select id="themeMode">
+        <option value="0">자동 (낮/밤 시간대)</option>
+        <option value="1">항상 밝게 (낮 모드)</option>
+        <option value="2">항상 어둡게 (밤 모드)</option>
+      </select>
+      <label>낮 시작:</label>
+      <input type="number" id="dayStart" min="0" max="23" style="width:68px;">시
+      <label>밤 시작:</label>
+      <input type="number" id="nightStart" min="0" max="23" style="width:68px;">시
+    </div>
+    <div class="row">
+      <label>LCD 표시:</label>
+      <span class="sub">날짜 · 날씨 · 시각 화면 고정</span>
+      <label>날씨 도시:</label>
+      <input type="text" id="city" maxlength="23" style="width:130px;">
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="chimeEnabled"> 매시 정각 알림음 (밤에는 자동 무음)</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="alarmEnabled"> 매일 알람</label>
+      <input type="time" id="alarmTime" value="07:00" step="60">
+      <label>부저 패턴:</label>
+      <select id="alarmPattern">
+        <option value="0">짧게 두 번</option>
+        <option value="1">길게 한 번, 짧게 두 번</option>
+        <option value="2">점점 높아지는 3음 (능동 부저는 길이 변화)</option>
+      </select>
+      <span class="sub">알람은 30초 후 자동으로 멈춥니다.</span>
+    </div>
+    <div class="row">
+      <button onclick="saveSettings()">설정 저장 및 적용</button>
+      <button class="sec" onclick="testBeep()">부저 테스트</button>
+      <button class="del" id="stopAlarmButton" onclick="stopAlarmNow()" disabled>울리는 알람 끄기</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="envWarningsEnabled" onchange="setEnvironmentWarnings(this.checked)"> 환경 경고 알림</label>
+      <span class="sub">온도 &lt;10°C 또는 &gt;35°C, 습도 &lt;20% 또는 &gt;80%, PM2.5 ≥35 µg/m³ (페이지가 열려 있어야 알림)</span>
+    </div>
+  </div>
+</div>
+
+<script>
+let formInitialized = false;
+let latestStatus = null;
+let pendingCommands = 0;
+let clockAnchorEpochMs = null;
+let clockAnchorPerfMs = 0;
+const clockTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+});
+const clockDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
+function renderClock() {
+  if (clockAnchorEpochMs === null) return;
+  const now = new Date(clockAnchorEpochMs + performance.now() - clockAnchorPerfMs);
+  document.getElementById('nowTime').textContent = clockTimeFormatter.format(now);
+  document.getElementById('nowDate').textContent = clockDateFormatter.format(now);
+}
+
+async function apiPost(url, params) {
+  let refreshStatus = false;
+  pendingCommands++;
+  try {
+    const body = new URLSearchParams(params);
+    const res = await fetch(url, { method: 'POST', body });
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    const result = await res.json();
+    for (let attempt = 0; result.id && attempt < 15; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const ack = await fetch(`/api/command-status?id=${encodeURIComponent(result.id)}`);
+      if (!ack.ok) throw new Error(`Command status request failed (${ack.status})`);
+      if ((await ack.json()).acknowledged) {
+        refreshStatus = true;
+        break;
+      }
+    }
+    if (!refreshStatus) {
+      document.getElementById('connInfo').textContent =
+        '명령이 클라우드에 접수되었습니다. 시계 응답을 기다리는 중입니다.';
+    }
+  } catch (e) {
+    console.error(e);
+    alert('클라우드 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    pendingCommands--;
+  }
+  if (refreshStatus) await loadStatus(true);
+}
+
+function createCheckbox(text, checked, onChange) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.addEventListener('change', onChange);
+  const caption = document.createElement('span');
+  caption.textContent = text;
+  label.append(input, caption);
+  return label;
+}
+
+function renderSchedules(schedules) {
+  const box = document.getElementById('schList');
+  box.replaceChildren();
+  if (!schedules.length) {
+    const empty = document.createElement('div');
+    empty.className = 'sub';
+    empty.textContent = '등록된 일정이 없습니다.';
+    box.appendChild(empty);
+    return;
+  }
+
+  schedules.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const details = document.createElement('div');
+    const dday = document.createElement('span');
+    dday.className = 'dday';
+    dday.textContent = s.dday;
+    const title = document.createElement('b');
+    title.className = `item-title${s.done ? ' done' : ''}`;
+    title.textContent = s.title;
+    const date = document.createElement('span');
+    date.className = 'sub';
+    date.textContent = ` (${s.date})`;
+    details.append(dday, document.createTextNode(' '), title, date);
+    const options = document.createElement('div');
+    options.className = 'item-options';
+    options.append(
+      createCheckbox('완료', s.done, event =>
+        apiPost('/api/schedule/toggle', { idx: s.idx, done: event.target.checked ? '1' : '0' })),
+      createCheckbox('LCD 표시', s.lcdVisible, event =>
+        apiPost('/api/schedule/lcd', { idx: s.idx, visible: event.target.checked ? '1' : '0' }))
+    );
+    main.append(details, options);
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '삭제';
+    del.addEventListener('click', () => apiPost('/api/schedule/del', { idx: s.idx }));
+    item.append(main, del);
+    box.appendChild(item);
+  });
+}
+
+function renderTodos(todos) {
+  const box = document.getElementById('todoList');
+  box.replaceChildren();
+  if (!todos.length) {
+    const empty = document.createElement('div');
+    empty.className = 'sub';
+    empty.textContent = '등록된 할 일이 없습니다.';
+    box.appendChild(empty);
+    return;
+  }
+
+  todos.forEach(t => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const title = document.createElement('span');
+    title.className = `item-title${t.done ? ' done' : ''}`;
+    title.textContent = t.text;
+    const options = document.createElement('div');
+    options.className = 'item-options';
+    options.append(
+      createCheckbox('완료', t.done, event =>
+        apiPost('/api/todo/toggle', { idx: t.idx, done: event.target.checked ? '1' : '0' })),
+      createCheckbox('LCD 표시', t.lcdVisible, event =>
+        apiPost('/api/todo/lcd', { idx: t.idx, visible: event.target.checked ? '1' : '0' }))
+    );
+    main.append(title, options);
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '삭제';
+    del.addEventListener('click', () => apiPost('/api/todo/del', { idx: t.idx }));
+    item.append(main, del);
+    box.appendChild(item);
+  });
+}
+
+function checkEnvironmentWarnings(d) {
+  const status = document.getElementById('envWarningStatus');
+  if (!d.envWarningsEnabled) {
+    status.textContent = '환경 경고 알림 꺼짐';
+    status.style.color = '';
+    return;
+  }
+  const warnings = [];
+  const temp = Number(d.inTemp);
+  const humidity = Number(d.inHum);
+  const pm25 = Number(d.pm25);
+  if (Number.isFinite(temp) && (temp < 10 || temp > 35))
+    warnings.push(`Indoor temperature ${temp}°C`);
+  if (Number.isFinite(humidity) && (humidity < 20 || humidity > 80))
+    warnings.push(`Indoor humidity ${humidity}%`);
+  if (Number.isFinite(pm25) && pm25 >= 35)
+    warnings.push(`PM2.5 high: ${pm25} µg/m³`);
+
+  status.textContent = warnings.length
+    ? `경고: ${warnings.join(' · ')}`
+    : '환경 상태 정상';
+  status.style.color = warnings.length ? 'var(--danger)' : '';
+}
+
+async function setEnvironmentWarnings(enabled) {
+  await apiPost('/api/settings', { envWarningsEnabled: enabled ? '1' : '0' });
+}
+
+function toggleTheme() {
+  if (!latestStatus) return;
+  apiPost('/api/settings', { themeMode: latestStatus.isNight ? '1' : '2' });
+}
+
+function stopAlarmNow() {
+  apiPost('/api/alarm/stop', {});
+}
+
+async function loadStatus(forceForm = false) {
+  try {
+    const res = await fetch('/api/status');
+    if (!res.ok) throw new Error(`Status request failed (${res.status})`);
+    const d = await res.json();
+    latestStatus = d;
+
+    document.body.classList.toggle('night', d.isNight);
+    document.getElementById('themeBadge').textContent =
+      (d.isNight ? '야간 다크 모드 (LCD 백라이트 OFF)' : '주간 라이트 모드 (LCD 백라이트 ON)');
+    document.getElementById('connInfo').textContent =
+      d.wifiConnected ? '연결: Wi-Fi 연결됨' : '연결: Wi-Fi 끊김';
+    document.getElementById('powerInfo').textContent = '전원: USB 연결';
+    document.getElementById('lastUpdated').textContent =
+      `마지막 갱신: ${new Date().toLocaleTimeString('ko-KR', { hour12: false })}`;
+    document.getElementById('stopAlarmButton').disabled = !d.alarmActive;
+
+    if (d.ntpSynced && Number.isFinite(Number(d.epoch))) {
+      clockAnchorEpochMs = Number(d.epoch) * 1000;
+      clockAnchorPerfMs = performance.now();
+      renderClock();
+    } else {
+      clockAnchorEpochMs = null;
+      document.getElementById('nowDate').textContent = d.date;
+      document.getElementById('nowTime').textContent = d.time;
+    }
+    document.getElementById('indoorTemp').textContent = `${d.inTemp} °C`;
+    document.getElementById('indoorHum').textContent = `${d.inHum}%`;
+    document.getElementById('outdoorInfo').textContent =
+      `${d.city} · ${d.outWeather} · ${d.outTemp} °C`;
+    document.getElementById('dustInfo').textContent =
+      `PM2.5 ${d.pm25} µg/m³ · PM10 ${d.pm10} µg/m³ (${d.aqiText})`;
+    if (!pendingCommands) {
+      renderSchedules(d.schedules);
+      renderTodos(d.todos);
+    }
+    checkEnvironmentWarnings(d);
+
+    if (!pendingCommands && (!formInitialized || forceForm)) {
+      document.getElementById('themeMode').value = d.themeMode;
+      document.getElementById('dayStart').value = d.dayStart;
+      document.getElementById('nightStart').value = d.nightStart;
+      document.getElementById('city').value = d.city;
+      document.getElementById('chimeEnabled').checked = d.chimeEnabled;
+      document.getElementById('alarmEnabled').checked = d.alarmEnabled;
+      document.getElementById('alarmTime').value =
+        `${String(d.alarmHour).padStart(2, '0')}:${String(d.alarmMinute).padStart(2, '0')}`;
+      document.getElementById('alarmPattern').value = d.alarmPattern;
+      document.getElementById('envWarningsEnabled').checked = d.envWarningsEnabled;
+      formInitialized = true;
+    }
+  } catch (e) {
+    console.error(e);
+    document.getElementById('connInfo').textContent =
+      '클라우드 상태를 가져오지 못했습니다. 시계 전원·인터넷 연결과 동기화 상태를 확인해 주세요.';
+  }
+}
+
+function addSchedule() {
+  const date = document.getElementById('schDate').value;
+  const title = document.getElementById('schTitle').value.trim();
+  if (!date || !title) { alert('날짜와 일정 이름을 입력하세요.'); return; }
+  document.getElementById('schTitle').value = '';
+  apiPost('/api/schedule/add', { date, title });
+}
+
+function addTodo() {
+  const text = document.getElementById('todoText').value.trim();
+  if (!text) { alert('할 일을 입력하세요.'); return; }
+  document.getElementById('todoText').value = '';
+  apiPost('/api/todo/add', { text });
+}
+
+function saveSettings() {
+  const alarmTime = document.getElementById('alarmTime').value;
+  if (!alarmTime) { alert('알람 시간을 선택하세요.'); return; }
+  const alarmTimeParts = alarmTime.split(':');
+  apiPost('/api/settings', {
+    themeMode: document.getElementById('themeMode').value,
+    dayStart: document.getElementById('dayStart').value,
+    nightStart: document.getElementById('nightStart').value,
+    city: document.getElementById('city').value.trim(),
+    chimeEnabled: document.getElementById('chimeEnabled').checked ? '1' : '0',
+    alarmEnabled: document.getElementById('alarmEnabled').checked ? '1' : '0',
+    alarmHour: alarmTimeParts[0],
+    alarmMinute: alarmTimeParts[1],
+    alarmPattern: document.getElementById('alarmPattern').value,
+    envWarningsEnabled: document.getElementById('envWarningsEnabled').checked ? '1' : '0'
+  });
+}
+
+function testBeep() { apiPost('/api/beep', {}); }
+
+loadStatus(true);
+setInterval(() => loadStatus(false), 3000);
+setInterval(renderClock, 250);
+</script>
+</body>
+</html>
