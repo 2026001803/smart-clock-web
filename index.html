@@ -397,9 +397,15 @@ async function loadStatus(forceForm = false) {
     document.getElementById('stopAlarmButton').disabled = !d.alarmActive;
 
     if (d.ntpSynced && Number.isFinite(Number(d.epoch))) {
-      clockAnchorEpochMs = Number(d.epoch) * 1000;
-      clockAnchorPerfMs = performance.now();
-      renderClock();
+      const incomingMs = Number(d.epoch) * 1000;
+      const renderedMs = clockAnchorEpochMs === null
+        ? null
+        : clockAnchorEpochMs + (performance.now() - clockAnchorPerfMs);
+      if (renderedMs === null || Math.abs(incomingMs - renderedMs) > 6500) {
+        clockAnchorEpochMs = incomingMs;
+        clockAnchorPerfMs = performance.now();
+        renderClock();
+      }
     } else {
       clockAnchorEpochMs = null;
       document.getElementById('nowDate').textContent = d.date;
