@@ -43,11 +43,18 @@ function env(name) {
 
 async function supabase(path, options = {}) {
   const url = env("SUPABASE_URL").replace(/\/+$/, "");
+  const url = env("SUPABASE_URL").trim().replace(/\/+$/, "");
+  const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY").trim();
+  const authHeaders = serviceKey.startsWith("sb_secret_")
+    ? {}
+    : { Authorization: `Bearer ${serviceKey}` };
   const response = await fetch(`${url}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
       Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`,
+      apikey: serviceKey,
+      ...authHeaders,
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },
